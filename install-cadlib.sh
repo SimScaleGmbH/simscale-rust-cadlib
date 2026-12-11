@@ -1,26 +1,26 @@
 #!/bin/sh
-# Install the native cadlib library for the cadlib Rust bindings v1.0.0.
+# Install the native cadlib library for the cadlib Rust bindings v2.0.0.
 #
-#   curl -fsSL https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v1.0.0/install-cadlib.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v1.0.0/install-cadlib.sh | sh -s -- --prefix "$HOME/.local"
+#   curl -fsSL https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v2.0.0/install-cadlib.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v2.0.0/install-cadlib.sh | sh -s -- --prefix "$HOME/.local"
 #
 # Run with --help for the options. The download is checked against the SHA-256
 # digests below, generated with this release.
 #
-# Generated for v1.0.0. DO NOT EDIT.
+# Generated for v2.0.0. DO NOT EDIT.
 
 set -eu
 
-VERSION="1.0.0"
+VERSION="2.0.0"
 REPO="SimScaleGmbH/simscale-rust-cadlib"
 BINDING="rust"
 DOWNLOAD_BASE="${CADLIB_DOWNLOAD_BASE:-https://github.com/$REPO/releases/download}"
 
 expected_sha256() {
     case "$1" in
-        linux-x86_64) echo "ad078eeb06891501342e6caac573b861e322047301d6a19aa862080d922b8765" ;;
-        linux-aarch64) echo "be99b98eac2daefc0dc0bc2f1b314c98f49350289c4b032b103b5fc072ebf422" ;;
-        macos-aarch64) echo "d54ac1b0c4508686f20eca4475d5e26d4c99c351a57350690f6f9ab1fdd28293" ;;
+        linux-x86_64) echo "196f53b3a4fd5a35252316e9608f457e433173b48a86cc55bfc01a1786579992" ;;
+        linux-aarch64) echo "60a4a2aedd36514660ea5b0c7e98c40b68050ef5e9dd3c1be3d1e50160dd0da9" ;;
+        macos-aarch64) echo "b96eb2d2508517a77c38eb35a6a6060c601ece07ab9691be46028603e3cc3e03" ;;
     esac
 }
 

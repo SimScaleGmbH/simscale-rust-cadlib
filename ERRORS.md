@@ -32,7 +32,7 @@ raise, in the order they are checked.
 | `error_code` | Explanation | `error_details` |
 |--------------|-------------|-----------------|
 | `invalid-cad-model-json` | The entry did not serialize to a JSON object, or one of its fields has the wrong type. | `error` (parser message), `hint` (present when the payload is not an object at all) |
-| `unsupported-cad-model-data-type` | The entry declares a `dataType` this library is not compatible with. Only `simscale.cad:cad-model` at major version 1 is accepted. | `dataType` (verbatim), `expected` |
+| `unsupported-cad-model-data-type` | The entry declares a `dataType` this library is not compatible with. Only `simscale.cad:cad-model` and `simscale.std.cad:cad-model` at major version 1 are accepted. | `dataType` (verbatim), `expected` (list of accepted patterns) |
 | `unsupported-cad-model-source-type` | The entry declares a `source.type` other than `EXTERNAL`. | `sourceType` (verbatim), `expected` |
 | `unsupported-cad-model-source` | The entry points at data on the local filesystem (`path`). Loading CAD from a local file is not implemented. | `path`, `reason` |
 | `unsupported-parametric-cad-model` | The entry holds parametric data (`parameterValueCombinations`), which cannot be loaded as a single CAD model. | `combinations` (count), `reason` |

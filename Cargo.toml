@@ -1,17 +1,30 @@
 # Code generated for the SimScale cadlib Rust bindings. DO NOT EDIT.
 [package]
-version = "1.0.0"
+version = "2.0.0"
 name = "simscale-cadlib"
 edition = "2021"
 rust-version = "1.71"
 description = "Rust bindings for the SimScale cadlib native library"
 license = "MIT"
+links = "cadlib"
 repository = "https://github.com/SimScaleGmbH/simscale-rust-cadlib"
+# Repo files, not part of the crate: the publish workflow and the install scripts.
+exclude = [".github/", "install-cadlib.*"]
 
 [workspace]
 
 [lib]
 name = "cadlib"
+
+[features]
+# Linux only: download the native library at build time. Needs Rust 1.85 (ureq).
+download = ["dep:flate2", "dep:sha2", "dep:tar", "dep:ureq"]
+
+[build-dependencies]
+flate2 = { version = "1.1", optional = true }
+sha2 = { version = "0.10", optional = true }
+tar = { version = "0.4", optional = true }
+ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }

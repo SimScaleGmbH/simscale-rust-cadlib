@@ -38,7 +38,8 @@ fn ensure_lib_version(expected: &str, lib: &str) -> Result<(), String> {
     }
     Err(format!(
         "native libcadlib v{lib} does not match these Rust bindings (v{expected}); install it \
-         with install-cadlib.sh or install-cadlib.ps1 from the v{expected} release"
+         with install-cadlib.sh or install-cadlib.ps1 from the v{expected} release, or on Linux \
+         enable the `download` feature"
     ))
 }
 
@@ -70,7 +71,7 @@ mod tests {
             Err(format!(
                 "native libcadlib v{lib} does not match these Rust bindings (v{expected}); \
                  install it with install-cadlib.sh or install-cadlib.ps1 from the v{expected} \
-                 release"
+                 release, or on Linux enable the `download` feature"
             ))
         );
     }

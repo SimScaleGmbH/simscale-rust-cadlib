@@ -42,6 +42,18 @@ export LD_LIBRARY_PATH="$HOME/.local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"  
 
 On macOS use `DYLD_LIBRARY_PATH` in place of `LD_LIBRARY_PATH`.
 
+#### Linux: download at build time
+
+The `download` feature replaces the install step: the build downloads the static
+library of this release, checks it against the release's SHA-256 digests, and
+links it into your binaries. There is nothing to install or ship next to them,
+also in Docker images. `CADLIB_LIB_DIR`, when set, takes precedence and links
+the installed shared library instead. The feature needs Rust 1.85.
+
+```toml
+simscale-cadlib = { version = "<version>", features = ["download"] }
+```
+
 #### Windows
 
 In PowerShell:
@@ -139,6 +151,10 @@ let result = cad.volume(Some(&params))?;
 - **Errors** are a `cadlib::CadLibError`, either `CadLibError::Expected`, a
   known domain error with an `error_code`, or `CadLibError::Unexpected`. The
   codes are listed in [ERRORS.md](ERRORS.md).
+- **Tests** can use `Cad::mock("testdata/cad")` in place of `Cad::load`: it
+  answers queries from JSON files in that directory, with no authentication or
+  network. `cad.recording(dir)` writes those files from a loaded `Cad`'s real
+  queries. See [MOCKING.md](MOCKING.md).
 
 The API reference is on [docs.rs](https://docs.rs/simscale-cadlib).
 

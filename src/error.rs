@@ -24,7 +24,20 @@ pub enum CadLibError {
 impl std::fmt::Display for CadLibError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Expected { error_code, .. } => write!(f, "expected cad lib error: {error_code}"),
+            Self::Expected {
+                error_code,
+                error_details,
+            } => {
+                write!(f, "expected cad lib error: {error_code}")?;
+                let empty = error_details.is_null()
+                    || error_details
+                        .as_object()
+                        .is_some_and(serde_json::Map::is_empty);
+                if !empty {
+                    write!(f, " {error_details}")?;
+                }
+                Ok(())
+            }
             Self::Unexpected { message } => write!(f, "{message}"),
         }
     }

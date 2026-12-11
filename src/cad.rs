@@ -4,6 +4,7 @@
 use std::{
     ffi::{CStr, CString},
     os::raw::{c_char, c_int},
+    path::Path,
 };
 
 use serde::{de::DeserializeOwned, Serialize};
@@ -67,6 +68,16 @@ fn marshal_params<P: Serialize>(params: Option<&P>) -> Result<Option<CString>, C
     }
 }
 
+/// Convert an output directory to a `CString`. The library takes UTF-8 paths only.
+fn dest_dir_to_c_string(dest_dir: &Path) -> Result<CString, CadLibError> {
+    let dest_dir = dest_dir.to_str().ok_or_else(|| CadLibError::Unexpected {
+        message: format!("dest_dir is not valid UTF-8: {}", dest_dir.display()),
+    })?;
+    CString::new(dest_dir).map_err(|e| CadLibError::Unexpected {
+        message: format!("dest_dir contains an interior NUL byte: {e}"),
+    })
+}
+
 /// Run an FFI call producing a JSON result string, then deserialize it.
 fn deserialize_result<R: DeserializeOwned>(
     call: impl FnOnce(*mut *mut c_char, *mut *mut c_char) -> c_int,
@@ -112,7 +123,7 @@ impl Cad {
     /// [`CadLibError::Unexpected`] when the entry cannot be serialized, contains
     /// an interior NUL byte, or the native library is incompatible with these
     /// bindings. The error codes it can return are listed in
-    /// <https://github.com/SimScaleGmbH/simscale-rust-cadlib/blob/main/ERRORS.md>.
+    /// <https://github.com/SimScaleGmbH/simscale-rust-cadlib/blob/HEAD/ERRORS.md>.
     pub fn load<T: Serialize + ?Sized>(entry: &T) -> Result<Self, CadLibError> {
         check_lib_version().map_err(|message| CadLibError::Unexpected { message })?;
 
@@ -129,6 +140,74 @@ impl Cad {
             // SAFETY: `c_model` is a valid NUL-terminated string; `handle` is a
             // valid out-pointer the FFI writes on success.
             unsafe { ffi::cad_load(c_model.as_ptr(), &mut handle, e) })?;
+
+        Ok(Self { handle })
+    }
+
+    /// Create a `Cad` that answers queries from JSON files in `dir`, for tests
+    /// that must run without authentication or network.
+    ///
+    /// Each query reads `<dir>/<query>.json`, named after the method
+    /// (`volume.json`, `entities.json`, ...), and returns the entry matching its
+    /// parameters. A query no entry matches fails with
+    /// [`CadLibError::Unexpected`] naming the file and the parameters. The
+    /// format is described in
+    /// <https://github.com/SimScaleGmbH/simscale-rust-cadlib/blob/HEAD/MOCKING.md>.
+    ///
+    /// ```ignore
+    /// let cad = Cad::mock("testdata/cad")?;
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CadLibError::Unexpected`] when `dir` is not a directory, is not
+    /// valid UTF-8 or contains an interior NUL byte, or the native library is
+    /// incompatible with these bindings.
+    pub fn mock(dir: impl AsRef<Path>) -> Result<Self, CadLibError> {
+        check_lib_version().map_err(|message| CadLibError::Unexpected { message })?;
+
+        let c_dir = c_dir(dir.as_ref(), "mock")?;
+
+        let mut handle: *mut ffi::CadHandle = std::ptr::null_mut();
+        with_error_handling(|e|
+            // SAFETY: `c_dir` is a valid NUL-terminated string; `handle` is a
+            // valid out-pointer the FFI writes on success.
+            unsafe { ffi::cad_mock(c_dir.as_ptr(), &mut handle, e) })?;
+
+        Ok(Self { handle })
+    }
+
+    /// Return a new `Cad` that runs the queries of this one and also records
+    /// their outcome into `dir`, in the format [`Cad::mock`] reads, so a test
+    /// can record its responses once against a real model and replay them
+    /// offline.
+    ///
+    /// Each query writes its parameters and its response, or the
+    /// [`CadLibError::Expected`] it fails with, into `<dir>/<query>.json`, and
+    /// the STL files of a query that writes them into `<dir>/<query>/<n>`. An
+    /// entry with the same parameters is replaced. Errors that say nothing about
+    /// the model, such as a network failure, are not recorded. `dir` is created
+    /// if it does not exist, and this `Cad` is left as it was. See
+    /// <https://github.com/SimScaleGmbH/simscale-rust-cadlib/blob/HEAD/MOCKING.md>.
+    ///
+    /// ```ignore
+    /// let cad = Cad::load(&request.data_map.cad)?.recording("testdata/cad")?;
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CadLibError::Unexpected`] when this `Cad` comes from
+    /// [`Cad::mock`], or `dir` cannot be created, is not valid UTF-8 or contains
+    /// an interior NUL byte.
+    pub fn recording(&self, dir: impl AsRef<Path>) -> Result<Self, CadLibError> {
+        let c_dir = c_dir(dir.as_ref(), "recording")?;
+
+        let mut handle: *mut ffi::CadHandle = std::ptr::null_mut();
+        with_error_handling(|e|
+            // SAFETY: `self.handle` is a live handle; `c_dir` is a valid
+            // NUL-terminated string; `handle` is a valid out-pointer the FFI
+            // writes on success.
+            unsafe { ffi::cad_recording(self.handle, c_dir.as_ptr(), &mut handle, e) })?;
 
         Ok(Self { handle })
     }
@@ -151,6 +230,16 @@ impl Drop for Cad {
 // SAFETY: the library keeps no thread-affine state tied to a handle.
 unsafe impl Send for Cad {}
 
+/// A directory path as a C string, for `Cad::mock` and `Cad::recording`.
+fn c_dir(dir: &Path, what: &str) -> Result<CString, CadLibError> {
+    let dir_str = dir.to_str().ok_or_else(|| CadLibError::Unexpected {
+        message: format!("{what} directory is not valid UTF-8: {}", dir.display()),
+    })?;
+    CString::new(dir_str).map_err(|e| CadLibError::Unexpected {
+        message: format!("{what} directory contains an interior NUL byte: {e}"),
+    })
+}
+
 // ============================================================================
 // Generated query methods
 // ============================================================================
@@ -163,18 +252,19 @@ impl Cad {
     /// exist, and files in it with the same names are overwritten.
     ///
     /// ``tessellation_type``, ``max_facet_width`` and ``allowed_facet_faults_level``
-    /// apply to Parasolid models, and ``tessellation_type`` has to be set explicitly;
-    /// ``feature_size``, ``adaptivity`` and ``max_edge_length`` apply to nTop models
-    /// and all default when omitted. ``tess_surface_area`` is set in the response
-    /// only when ``calculate_area`` is requested.
+    /// apply to Parasolid models; ``feature_size``, ``adaptivity`` and
+    /// ``max_edge_length`` apply to nTop models. Every parameter defaults when
+    /// omitted, and so does a query without parameters. ``tess_surface_area`` is
+    /// set in the response only when ``calculate_area`` is requested.
     ///
     /// Supported for Parasolid, STL and nTop models.
     ///
     /// # Errors
     ///
     /// Returns [`CadLibError::Expected`] for a known domain error and
-    /// [`CadLibError::Unexpected`] if `dest_dir` contains an interior NUL byte,
-    /// the parameters cannot be serialized, or the library fails internally.
+    /// [`CadLibError::Unexpected`] if `dest_dir` is not valid UTF-8 or contains an
+    /// interior NUL byte, the parameters cannot be serialized, or the library
+    /// fails internally.
     ///
     /// # Query errors
     ///
@@ -185,12 +275,10 @@ impl Cad {
     /// * `tessellation-too-large` - The result could not be written; the kernel ran out of disk space.
     pub fn tessellate(
         &self,
-        dest_dir: &str,
+        dest_dir: impl AsRef<Path>,
         params: Option<&TessellateParameters>,
     ) -> Result<TessellateResponse, CadLibError> {
-        let c_dest = CString::new(dest_dir).map_err(|e| CadLibError::Unexpected {
-            message: format!("dest_dir contains an interior NUL byte: {e}"),
-        })?;
+        let c_dest = dest_dir_to_c_string(dest_dir.as_ref())?;
         let params_json = marshal_params(params)?;
         let params_ptr = params_json
             .as_ref()
@@ -218,20 +306,19 @@ impl Cad {
     /// # Errors
     ///
     /// Returns [`CadLibError::Expected`] for a known domain error and
-    /// [`CadLibError::Unexpected`] if `dest_dir` contains an interior NUL byte,
-    /// the parameters cannot be serialized, or the library fails internally.
+    /// [`CadLibError::Unexpected`] if `dest_dir` is not valid UTF-8 or contains an
+    /// interior NUL byte, the parameters cannot be serialized, or the library
+    /// fails internally.
     ///
     /// # Query errors
     ///
     /// * `tessellation-has-error` - The kernel could not tessellate one of the faces.
     pub fn tessellate_faces(
         &self,
-        dest_dir: &str,
+        dest_dir: impl AsRef<Path>,
         params: Option<&TessellateFacesParameters>,
     ) -> Result<TessellateFacesResponse, CadLibError> {
-        let c_dest = CString::new(dest_dir).map_err(|e| CadLibError::Unexpected {
-            message: format!("dest_dir contains an interior NUL byte: {e}"),
-        })?;
+        let c_dest = dest_dir_to_c_string(dest_dir.as_ref())?;
         let params_json = marshal_params(params)?;
         let params_ptr = params_json
             .as_ref()
@@ -261,8 +348,9 @@ impl Cad {
     /// # Errors
     ///
     /// Returns [`CadLibError::Expected`] for a known domain error and
-    /// [`CadLibError::Unexpected`] if `dest_dir` contains an interior NUL byte,
-    /// the parameters cannot be serialized, or the library fails internally.
+    /// [`CadLibError::Unexpected`] if `dest_dir` is not valid UTF-8 or contains an
+    /// interior NUL byte, the parameters cannot be serialized, or the library
+    /// fails internally.
     ///
     /// # Query errors
     ///
@@ -276,12 +364,10 @@ impl Cad {
     /// * `tessellation-too-large` - The result could not be written; the kernel ran out of disk space.
     pub fn generate_comfort_map_disc(
         &self,
-        dest_dir: &str,
+        dest_dir: impl AsRef<Path>,
         params: Option<&GenerateComfortMapDiscParameters>,
     ) -> Result<GenerateComfortMapDiscResponse, CadLibError> {
-        let c_dest = CString::new(dest_dir).map_err(|e| CadLibError::Unexpected {
-            message: format!("dest_dir contains an interior NUL byte: {e}"),
-        })?;
+        let c_dest = dest_dir_to_c_string(dest_dir.as_ref())?;
         let params_json = marshal_params(params)?;
         let params_ptr = params_json
             .as_ref()
@@ -405,11 +491,12 @@ impl Cad {
             unsafe { ffi::cad_detect_enclosure(self.handle, params_ptr, r, e) })
     }
 
-    /// Detects the rotation axis and center shared by the given faces.
+    /// Detects the rotation axis, center and radius shared by the given faces.
     ///
     /// All the given faces must be rotationally aligned about a single axis; the
     /// query fails if they are not, or if no axis can be determined. The response
-    /// gives the direction of that axis and a point on it.
+    /// gives the direction of that axis, a point on it, and the distance from the
+    /// axis to the faces.
     ///
     /// Supported only for Parasolid models. Other formats fail with
     /// ``query-type-unsupported-for-cad-format``.

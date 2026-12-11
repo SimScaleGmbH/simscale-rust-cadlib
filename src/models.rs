@@ -19,7 +19,8 @@ pub enum AllowedFacetFaultsLevel {
 }
 
 /// Parameters for bounding box info query
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BoundingBoxParameters {
     /// Ids of faces to measure in addition to the model and its bodies. When
     /// given, the response also holds the box enclosing all of them and one box
@@ -80,6 +81,7 @@ pub struct Box {
 
 /// Parameters for compute center of gravity query
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CenterOfGravityParameters {
     /// Ids of the faces and edges to combine into a single center of gravity, as
     /// `entities` returns them. Any other entity type fails the query.
@@ -124,6 +126,7 @@ pub type ColorsResponse = Vec<Color>;
 
 /// Parameters for detect rotation query
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DetectCommonRotationParameters {
     /// Ids of the faces to check for common rotation, as `entities` returns them. The query will check if these faces are rotationally aligned and share the same rotation center and axis. Must not be empty
     pub faces: Vec<String>,
@@ -136,10 +139,15 @@ pub struct DetectCommonRotationResponse {
     pub center: Vector3,
     /// Axis of common rotation
     pub axis: Vector3,
+    /// Radius of common rotation, measured from the axis to the faces, when
+    /// available
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f64>,
 }
 
 /// Parameters for detect enclosure query
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DetectEnclosureParameters {
     /// Point to check for enclosure
     pub point: Vector3,
@@ -212,6 +220,7 @@ pub struct FaceMetric {
 
 /// Parameters for comfort maps query
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GenerateComfortMapDiscParameters {
     /// Center point of the region of interest on the ground plane. The disc will be generated in a circular region around this center point.
     pub center: Vector2,
@@ -245,6 +254,7 @@ pub struct GenerateComfortMapDiscResponse {
 
 /// Parameters for material points query
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MaterialPointsParameters {
     /// Defines whether one point is computed for the whole model or one per solid
     /// and sheet. The response sets the matching field and leaves the other unset
@@ -285,6 +295,7 @@ pub struct MaterialPointsResponse {
 // An empty object on the wire, not a null.
 #[allow(clippy::empty_structs_with_brackets)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ModelMetricsParameters {}
 
 /// Response for model metrics query
@@ -336,6 +347,7 @@ pub struct PlanarPatch {
 
 /// Parameters for planar patch primitives query
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PlanarPatchPrimitivesParameters {
     /// Ids of the planar faces to group into patches, as `entities` returns them. The query fails if any of the given faces is not planar. Must not be empty
     pub faces: Vec<String>,
@@ -377,6 +389,7 @@ pub enum ResultEncoding {
 ///
 /// Supported only for Parasolid models.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TessellateFacesParameters {
     /// Ids of the faces to tessellate, as `entities` returns them. Each face is
     /// tessellated into its own STL file, named after the face id. A face
@@ -417,17 +430,19 @@ pub struct TessellateFacesResponse {
 }
 
 /// Parameters for tessellate query
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TessellateParameters {
-    /// If true, one STL file is written per face; if false, one per region
-    #[serde(rename = "writeOneFilePerFace")]
+    /// If true, one STL file is written per face; if false, one per region.
+    /// Defaults to false when omitted
+    #[serde(rename = "writeOneFilePerFace", default)]
     pub write_one_file_per_face: bool,
     /// If true, computes the surface area of the tessellation and returns it as
-    /// `tess_surface_area` in the response
-    #[serde(rename = "calculateArea")]
+    /// `tess_surface_area` in the response. Defaults to false when omitted
+    #[serde(rename = "calculateArea", default)]
     pub calculate_area: bool,
     /// Supported only for Parasolid models. Defines the tessellation strategy.
-    /// Has no default: the query fails with `invalid-parameter` if it is not set
+    /// Defaults to `chordTol` when omitted
     #[serde(
         rename = "tessellationType",
         default,
@@ -539,6 +554,7 @@ pub struct VolumeMetric {
 
 /// Parameters for compute volume query
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct VolumeParameters {
     /// Ids of the solids and sheets to measure, as `entities` returns them.
     /// Must not be empty

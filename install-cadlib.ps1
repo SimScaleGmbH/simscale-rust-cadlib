@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Installs the native cadlib library for the cadlib Rust bindings v1.0.0.
+    Installs the native cadlib library for the cadlib Rust bindings v2.0.0.
 
 .DESCRIPTION
-    Downloads cadlib-windows-x86_64.tar.gz from the v1.0.0 release, checks it against the
+    Downloads cadlib-windows-x86_64.tar.gz from the v2.0.0 release, checks it against the
     SHA-256 digest embedded below (generated with this release), and installs cadlib.dll and its
     import library cadlib.lib into <Prefix>\lib, cadlib.h into <Prefix>\include, and the
     LICENSE and third-party notices into <Prefix>\share\doc\cadlib.
@@ -11,13 +11,13 @@
     CADLIB_DOWNLOAD_BASE points the script at a mirror of the release assets; the embedded
     digest still applies.
 
-    Generated for v1.0.0. DO NOT EDIT.
+    Generated for v2.0.0. DO NOT EDIT.
 
 .EXAMPLE
-    irm https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v1.0.0/install-cadlib.ps1 | iex
+    irm https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v2.0.0/install-cadlib.ps1 | iex
 
 .EXAMPLE
-    iex "& { $(irm https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v1.0.0/install-cadlib.ps1) } -Prefix C:\cadlib"
+    iex "& { $(irm https://raw.githubusercontent.com/SimScaleGmbH/simscale-rust-cadlib/v2.0.0/install-cadlib.ps1) } -Prefix C:\cadlib"
 #>
 [CmdletBinding()]
 param(
@@ -33,10 +33,10 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$version = '1.0.0'
+$version = '2.0.0'
 $repo = 'SimScaleGmbH/simscale-rust-cadlib'
 $binding = 'rust'
-$sha256 = '7fd60f401a94882c11b15bac25ae111730a524d93af0c98a4c835687ae73f8b1'
+$sha256 = 'ec05474755c0816353828cac21866015b7bd1adfdae5fcab2f1f4f24a6b60fb0'
 $downloadBase = if ($env:CADLIB_DOWNLOAD_BASE) { $env:CADLIB_DOWNLOAD_BASE } else { "https://github.com/$repo/releases/download" }
 
 if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) {

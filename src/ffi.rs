@@ -25,7 +25,29 @@ extern "C" {
         out_error: *mut *mut c_char,
     ) -> c_int;
 
-    /// Free a handle created by `cad_load`. `handle` may be null.
+    /// Create a handle answering queries from the JSON files in directory `dir`.
+    /// Writes the handle to `*out_handle` on success; on failure returns non-zero
+    /// and writes an error string to `*out_error` (free it with `cad_free_string`).
+    pub fn cad_mock(
+        dir: *const c_char,
+        out_handle: *mut *mut CadHandle,
+        out_error: *mut *mut c_char,
+    ) -> c_int;
+
+    /// Create a handle running the queries of `handle` and recording their
+    /// outcome into directory `dir`, in the format `cad_mock` reads. `handle` is
+    /// left as it was. Writes the handle to `*out_handle` on success; on failure
+    /// returns non-zero and writes an error string to `*out_error` (free it with
+    /// `cad_free_string`).
+    pub fn cad_recording(
+        handle: *mut CadHandle,
+        dir: *const c_char,
+        out_handle: *mut *mut CadHandle,
+        out_error: *mut *mut c_char,
+    ) -> c_int;
+
+    /// Free a handle created by `cad_load`, `cad_mock` or `cad_recording`.
+    /// `handle` may be null.
     pub fn cad_destroy(handle: *mut CadHandle);
 
     /// Free a string returned by the library (results and error messages).
@@ -107,7 +129,7 @@ extern "C" {
         out_error: *mut *mut c_char,
     ) -> c_int;
 
-    /// Detects the rotation axis and center shared by the given faces.
+    /// Detects the rotation axis, center and radius shared by the given faces.
     ///
     /// Result JSON in `*out_result`, error in `*out_error`.
     pub fn cad_detect_common_rotation(
